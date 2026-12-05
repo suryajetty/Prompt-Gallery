@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#060d0b" />
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js');
+    });
+  }
+</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt Gallery — Viral AI Image Prompts</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090D0E',
+            cardbg: '#12181A',
+            cardhover: '#172023',
+            emeraldAccent: '#10B981',
+            tealGlow: '#2DD4BF',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Syne', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+            poster: ['Bebas Neue', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #090D0E;
+      color: #F3F4F6;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ambient background glow */
+    .ambient-glow {
+      background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.14) 0%, rgba(45, 212, 191, 0.05) 35%, rgba(9, 13, 14, 0) 70%);
+    }
+
+    /* Glowing 4-point star */
+    .star-glow {
+      filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.75)) drop-shadow(0 0 24px rgba(16, 185, 129, 0.45));
+    }
+
+    /* Card hover glow */
+    .prompt-card {
+      background: #12181A;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .prompt-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(45, 212, 191, 0.4);
+      box-shadow: 0 14px 36px -10px rgba(16, 185, 129, 0.22);
+    }
+
+    /* Hide scrollbar for category pills */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090D0E;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1F292D;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2DD4BF;
+    }
+
+    /* Modal animation */
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .animate-modal {
+      animation: modalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-toast {
+      animation: toastIn 0.25s ease-out forwards;
+    }
+
+    /* Poster grain overlay */
+    .poster-grain {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="min-h-screen ambient-glow selection:bg-emerald-500/30 selection:text-teal-200">
+
+  <!-- Sticky Top Navigation Bar -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl bg-[#090D0E]/85 border-b border-white/[0.07]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Brand Logo -->
+        <button id="brandResetBtn" class="flex items-center gap-2.5 group focus:outline-none shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-400/10 border border-teal-400/30 flex items-center justify-center group-hover:border-teal-400/70 transition">
+            <!-- Glowing 4-Point Star Logo -->
+            <svg class="w-5 h-5 star-glow" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M16 1C16.8 10.2 21.8 15.2 31 16C21.8 16.8 16.8 21.8 16 31C15.2 21.8 10.2 16.8 1 16C10.2 15.2 15.2 10.2 16 1Z" fill="url(#starGrad)" />
+              <defs>
+                <linearGradient id="starGrad" x1="1" y1="1" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#2DD4BF" />
+                  <stop offset="1" stop-color="#10B981" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div class="text-left">
+            <div class="flex items-center gap-1.5">
+              <span class="font-display font-extrabold tracking-wider text-sm sm:text-base text-white">PROMPT GALLERY</span>
+              <span class="hidden sm:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-teal-300 border border-emerald-500/30 tracking-wider">FREE</span>
+            </div>
+            <p class="text-[10px] text-gray-400 hidden sm:block tracking-wide">Viral AI Image Prompts • Gemini &amp; ChatGPT</p>
+          </div>
+        </button>
+
+        <!-- Desktop Search Bar -->
+        <div class="hidden md:flex flex-1 max-w-md mx-4 relative">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInputDesktop"
+            type="text"
+            placeholder="Search cinematic, 2027, retro, portrait..."
+            class="w-full bg-[#12181A] border border-white/10 focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/15 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-gray-500 outline-none transition"
+          />
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+          <button
+            id="openAiStudioBtn"
+            class="flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-[#061310] font-semibold text-xs sm:text-sm hover:brightness-110 active:scale-95 transition shadow-lg shadow-emerald-500/20"
+          >
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>AI Studio</span>
+          </button>
+
+          <button
+            id="savedToggleBtn"
+            class="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#12181A] border border-white/10 hover:border-teal-400/40 text-gray-300 hover:text-white text-xs sm:text-sm font-medium transition"
+            title="Saved Prompts"
+          >
+            <i data-lucide="bookmark" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Saved</span>
+            <span id="savedCountBadge" class="text-[11px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-teal-300">0</span>
+          </button>
+
+          <button
+            id="openSubmitBtn"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#12181A] border border-white/10 hover:border-teal-400/40 text-gray-300 hover:text-white text-xs sm:text-sm font-medium transition"
+            title="Submit Prompt"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Submit</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Search Bar -->
+      <div class="md:hidden pb-3">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInputMobile"
+            type="text"
+            placeholder="Search viral prompts, styles, tags..."
+            class="w-full bg-[#12181A] border border-white/10 focus:border-teal-400/60 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-gray-500 outline-none transition"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-5 text-center">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-teal-300 text-xs font-medium mb-4">
+      <span class="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span>
+      Daily Trending AI Image Prompts • 2026–2027 Editions
+    </div>
+    <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-3">
+      Create <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400">Viral &amp; Cinematic</span> AI Art
+    </h1>
+    <p class="text-gray-400 text-sm sm:text-base max-w-2xl mx-auto">
+      Browse curated, copy-ready prompts for Gemini, ChatGPT, and Midjourney. Customize variables in real time or craft your own with AI Studio.
+    </p>
+  </section>
+
+  <!-- Filter Bar: Categories + Model Filter -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Category Pills -->
+      <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Model Filter -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs text-gray-500 font-medium hidden sm:inline">Model:</span>
+        <select
+          id="modelFilter"
+          class="bg-[#12181A] border border-white/10 hover:border-teal-400/40 text-gray-200 text-xs sm:text-sm rounded-xl px-3 py-2 outline-none focus:border-teal-400/60 transition cursor-pointer"
+        >
+          <option value="All">All Models</option>
+          <option value="Gemini">Gemini</option>
+          <option value="ChatGPT">ChatGPT</option>
+          <option value="Midjourney">Midjourney</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Gallery Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+    <!-- Status / Active Filter Info -->
+    <div class="flex items-center justify-between mb-4 text-xs text-gray-400">
+      <span id="resultsCount">Showing 12 prompts</span>
+      <button id="clearFiltersBtn" class="hidden text-teal-400 hover:text-teal-300 font-medium transition">Reset filters</button>
+    </div>
+
+    <!-- Responsive Grid -->
+    <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <!-- Cards rendered by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-20 px-4">
+      <div class="w-14 h-14 rounded-2xl bg-[#12181A] border border-white/10 flex items-center justify-center mx-auto mb-4 text-teal-400">
+        <i data-lucide="search-x" class="w-7 h-7"></i>
+      </div>
+      <h3 class="text-lg font-semibold text-white mb-1">No prompts found</h3>
+      <p class="text-sm text-gray-400 mb-5">Try adjusting your search, category, or generate a custom prompt in AI Studio.</p>
+      <button id="emptyResetBtn" class="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-teal-300 text-sm font-medium hover:bg-emerald-500/25 transition">
+        Show All Prompts
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== PROMPT DETAIL & LIVE CUSTOMIZER MODAL ==================== -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div class="animate-modal relative w-full max-w-4xl bg-[#12181A] border border-white/10 rounded-3xl shadow-2xl overflow-hidden my-auto">
+      <!-- Close Button -->
+      <button id="closeDetailModal" class="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-black/90 border border-white/15 flex items-center justify-center text-gray-300 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 max-h-[88vh] overflow-y-auto">
+        <!-- Left: Visual Preview + AI Image Preview -->
+        <div class="md:col-span-5 bg-[#0B0F10] p-5 flex flex-col justify-between border-b md:border-b-0 md:border-r border-white/[0.07]">
+          <div>
+            <div id="modalPosterContainer" class="relative w-full aspect-[3/4] rounded-2xl overflow-hidden border border-white/10 shadow-xl">
+              <!-- Poster or Generated Image injected here -->
+            </div>
+
+            <!-- Generate Preview Image Button -->
+            <button
+              id="generatePreviewImgBtn"
+              class="mt-3 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#162023] hover:bg-[#1D2B2F] border border-teal-400/30 text-teal-300 text-xs font-semibold transition"
+            >
+              <i data-lucide="image" class="w-4 h-4"></i>
+              <span>Generate Live Preview (Gemini)</span>
+            </button>
+            <p id="imgGenStatus" class="hidden text-[11px] text-center text-teal-300/80 mt-2"></p>
+          </div>
+
+          <!-- Meta Badges -->
+          <div class="mt-4 pt-4 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+            <span id="modalAspectRatio" class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-gray-300 font-medium">Aspect: 3:4</span>
+            <div id="modalModelBadges" class="flex items-center gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Right: Details, Live Customizer & Actions -->
+        <div class="md:col-span-7 p-5 sm:p-6 flex flex-col gap-4">
+          <div>
+            <div id="modalTags" class="flex flex-wrap gap-1.5 mb-2"></div>
+            <h2 id="modalTitle" class="font-display text-xl sm:text-2xl font-bold text-white"></h2>
+          </div>
+
+          <!-- Live Variable Customizer -->
+          <div class="bg-[#0D1214] border border-white/[0.08] rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-1.5 text-xs font-semibold text-teal-300 uppercase tracking-wider">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                Quick Customize (Live)
+              </div>
+              <button id="resetVarsBtn" class="text-[11px] text-gray-400 hover:text-white transition">Reset</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Subject / Person</label>
+                <input id="varSubject" type="text" class="w-full bg-[#12181A] border border-white/10 focus:border-teal-400/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Outfit / Styling</label>
+                <input id="varOutfit" type="text" class="w-full bg-[#12181A] border border-white/10 focus:border-teal-400/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Text Overlay / Year</label>
+                <input id="varOverlay" type="text" class="w-full bg-[#12181A] border border-white/10 focus:border-teal-400/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Lighting / Mood</label>
+                <input id="varLighting" type="text" class="w-full bg-[#12181A] border border-white/10 focus:border-teal-400/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Full Prompt Text Box -->
+          <div class="flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-gray-300">Ready-to-Use Prompt</span>
+              <span class="text-[11px] text-gray-500">Auto-updates as you type</span>
+            </div>
+            <textarea
+              id="modalPromptText"
+              rows="5"
+              class="w-full flex-1 bg-[#090D0E] border border-white/10 focus:border-teal-400/50 rounded-xl p-3.5 text-xs sm:text-sm text-gray-200 leading-relaxed outline-none resize-none"
+            ></textarea>
+          </div>
+
+          <!-- AI Remix Bar -->
+          <div class="flex items-center gap-2">
+            <input
+              id="remixTwistInput"
+              type="text"
+              placeholder="Add a twist (e.g., 'cyberpunk rain', 'vintage 80s film')..."
+              class="flex-1 bg-[#090D0E] border border-white/10 focus:border-teal-400/60 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 outline-none"
+            />
+            <button
+              id="remixAiBtn"
+              class="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-teal-300 text-xs font-semibold transition"
+            >
+              <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+              <span>Remix AI</span>
+            </button>
+          </div>
+
+          <!-- Primary Modal Actions -->
+          <div class="flex items-center gap-2.5 pt-1">
+            <button
+              id="modalCopyBtn"
+              class="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-[#061310] font-bold text-sm hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-emerald-500/20"
+            >
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>Copy Prompt</span>
+            </button>
+            <button
+              id="modalSaveBtn"
+              class="px-4 py-3 rounded-xl bg-[#1A2326] hover:bg-[#222E32] border border-white/10 text-gray-200 text-sm font-semibold flex items-center gap-1.5 transition"
+            >
+              <i data-lucide="bookmark" class="w-4 h-4"></i>
+              <span id="modalSaveText">Save</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AI PROMPT STUDIO MODAL ==================== -->
+  <div id="aiStudioModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div class="animate-modal relative w-full max-w-2xl bg-[#12181A] border border-teal-400/25 rounded-3xl shadow-2xl p-5 sm:p-7 my-auto">
+      <button id="closeAiStudioModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center text-[#061310] shadow-lg shadow-emerald-500/25">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="font-display text-xl font-bold text-white">AI Prompt Studio</h2>
+          <p class="text-xs text-gray-400">Turn any simple idea into a viral, camera-ready AI image prompt</p>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Your Idea</label>
+          <textarea
+            id="studioIdeaInput"
+            rows="3"
+            placeholder="e.g., me standing on a rainy street in Hyderabad at night, cinematic movie look, neon reflections..."
+            class="w-full bg-[#090D0E] border border-white/10 focus:border-teal-400/60 rounded-xl p-3.5 text-sm text-white placeholder-gray-500 outline-none resize-none"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1.5">Style Preset</label>
+            <select id="studioStyleSelect" class="w-full bg-[#090D0E] border border-white/10 focus:border-teal-400/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+              <option value="Cinematic">Cinematic Movie Still</option>
+              <option value="Photorealistic">Ultra Photorealistic</option>
+              <option value="Retro Poster">Retro Vintage Poster</option>
+              <option value="Anime">Stylized Anime Art</option>
+              <option value="Editorial">High-Fashion Editorial</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1.5">Target Platform</label>
+            <select id="studioPlatformSelect" class="w-full bg-[#090D0E] border border-white/10 focus:border-teal-400/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+              <option value="Gemini">Gemini (Imagen / Flash Image)</option>
+              <option value="ChatGPT">ChatGPT (DALL-E / GPT Image)</option>
+              <option value="Midjourney">Midjourney v6.1</option>
+            </select>
+          </div>
+        </div>
+
+        <button
+          id="generateStudioPromptBtn"
+          class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-[#061310] font-bold text-sm flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-emerald-500/20"
+        >
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          <span>Generate Viral Prompt</span>
+        </button>
+
+        <!-- Result Area -->
+        <div id="studioResultBox" class="hidden pt-3 border-t border-white/10 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-teal-300 uppercase tracking-wider">Generated Prompt</span>
+            <span id="studioResultTitle" class="text-xs text-gray-400 font-medium"></span>
+          </div>
+          <textarea
+            id="studioResultText"
+            rows="5"
+            class="w-full bg-[#090D0E] border border-teal-400/30 rounded-xl p-3.5 text-xs sm:text-sm text-gray-100 leading-relaxed outline-none resize-none"
+          ></textarea>
+          <div class="flex items-center gap-2.5">
+            <button id="studioCopyBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              Copy Prompt
+            </button>
+            <button id="studioSaveToGalleryBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-teal-300 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              Save to Gallery
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SUBMIT PROMPT MODAL ==================== -->
+  <div id="submitModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div class="animate-modal relative w-full max-w-lg bg-[#12181A] border border-white/10 rounded-3xl shadow-2xl p-5 sm:p-6 my-auto">
+      <button id="closeSubmitModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <h2 class="font-display text-xl font-bold text-white mb-1">Submit Your Prompt</h2>
+      <p class="text-xs text-gray-400 mb-5">Add your custom prompt to your local Prompt Gallery collection.</p>
+
+      <form id="submitPromptForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Prompt Title</label>
+          <input id="subTitle" required type="text" placeholder="e.g., Neon Tokyo Rain Portrait" class="w-full bg-[#090D0E] border border-white/10 focus:border-teal-400/60 rounded-xl px-3.5 py-2 text-sm text-white outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Category</label>
+            <select id="subCategory" class="w-full bg-[#090D0E] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none">
+              <option value="Cinematic">Cinematic</option>
+              <option value="New Year 2027">New Year 2027</option>
+              <option value="Retro & Vintage">Retro &amp; Vintage</option>
+              <option value="Portraits">Portraits</option>
+              <option value="Couple">Couple</option>
+              <option value="Poster Art">Poster Art</option>
+              <option value="Trending">Trending</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Aspect Ratio</label>
+            <select id="subRatio" class="w-full bg-[#090D0E] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none">
+              <option value="3:4">3:4 (Portrait)</option>
+              <option value="9:16">9:16 (Story / Reel)</option>
+              <option value="16:9">16:9 (Cinematic)</option>
+              <option value="1:1">1:1 (Square)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Poster Theme</label>
+          <select id="subTheme" class="w-full bg-[#090D0E] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none">
+            <option value="emerald">Emerald Cyber Glow</option>
+            <option value="sunset">Golden Hour Sunset</option>
+            <option value="noir">Monsoon Street Noir</option>
+            <option value="retro">Warm Vintage Cream</option>
+            <option value="royal">Royal Amber Gold</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Full Prompt Text</label>
+          <textarea id="subPrompt" required rows="4" placeholder="Write your detailed AI image prompt here..." class="w-full bg-[#090D0E] border border-white/10 focus:border-teal-400/60 rounded-xl p-3 text-sm text-white outline-none resize-none"></textarea>
+        </div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-[#061310] font-bold text-sm hover:brightness-110 transition">
+          Add to Gallery
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CURATED PROMPT DATASET (12 RICH PROMPTS WITH BESPOKE POSTER ART)
+    // =========================================================================
+    const DEFAULT_PROMPTS = [
+      {
+        id: 'p-2027-sunset',
+        title: '365/365 Goodbye 2026 / 2027 New Beginning',
+        categories: ['Trending', 'New Year 2027', 'Poster Art'],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: '3:4',
+        likes: 1842,
+        tags: ['New Year 2027', 'Golden Hour', 'Typography'],
+        defaults: {
+          subject: 'a stylish bearded man adjusting sunglasses',
+          outfit: 'relaxed beige linen overshirt',
+          overlay: '365/365 GOOD BYE 2026/2027 A NEW BEGINNING',
+          lighting: 'warm golden-hour mountain sunset glow'
+        },
+        template: 'A cinematic outdoor portrait poster of {{subject}} wearing a {{outfit}}, standing on a misty mountain ridge at dusk with {{lighting}}. Soft pine branches in the foreground, dramatic orange-amber sky with a glowing setting sun. Centered bold serif typography at the top reading "{{overlay}}" in dark charcoal ink. Shot on 85mm lens, shallow depth of field, warm film grain, ultra-realistic 8k.',
+        posterStyle: 'sunset2027'
+      },
+      {
+        id: 'p-dual-split',
+        title: 'Dual-World Split Poster (2026)',
+        categories: ['Trending', 'Cinematic', 'Poster Art'],
+        models: ['Gemini', 'ChatGPT', 'Midjourney'],
+        aspectRatio: '3:4',
+        likes: 1529,
+        tags: ['Split Screen', 'Movie Poster', 'Dramatic'],
+        defaults: {
+          subject: 'a confident young man standing dead-center',
+          outfit: 'denim shirt on the left transitioning into rugged dark jacket on the right',
+          overlay: '2026',
+          lighting: 'warm sepia golden dust on the left, cold monochrome storm on the right'
+        },
+        template: 'A dramatic split-screen cinematic movie poster featuring {{subject}}, wearing a {{outfit}}. A jagged vertical tear divides the frame down the middle: {{lighting}}. Vintage car visible on the warm left side, moody mist on the monochrome right side. Bold yellow brush-script title "{{overlay}}" centered near the top with subtle poetic subtitle text. High contrast, 35mm film texture, blockbuster color grading.',
+        posterStyle: 'dualSplit'
+      },
+      {
+        id: 'p-retro-romance',
+        title: 'Retro Editorial Romance',
+        categories: ['Trending', 'Retro & Vintage', 'Couple'],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: '3:4',
+        likes: 1390,
+        tags: ['B&W + Warm', 'Floral Accent', 'Editorial'],
+        defaults: {
+          subject: 'a charismatic man in crisp black-and-white foreground resting his chin on his hand, with a smiling woman softly blended in warm vintage color behind him',
+          outfit: 'classic dark buttoned shirt and cream traditional attire',
+          overlay: 'Timeless Memories',
+          lighting: 'soft studio key light with warm pastel cream backdrop'
+        },
+        template: 'A poetic retro editorial double-exposure collage portrait of {{subject}}, dressed in {{outfit}}. Set against a clean warm ivory backdrop with {{lighting}}. A vibrant pink hibiscus flower and tiny butterfly delicately placed in the top-left corner. High-contrast monochrome foreground contrasting with dreamy sepia-tinted background, subtle "{{overlay}}" mood, fine grain magazine aesthetic.',
+        posterStyle: 'retroRomance'
+      },
+      {
+        id: 'p-monsoon-noir',
+        title: 'Monsoon Street Noir',
+        categories: ['Cinematic', 'Portraits', 'Trending'],
+        models: ['Gemini', 'Midjourney'],
+        aspectRatio: '9:16',
+        likes: 1120,
+        tags: ['Rain', 'Neon Noir', 'Night'],
+        defaults: {
+          subject: 'a lone traveler holding a transparent umbrella',
+          outfit: 'tailored charcoal trench coat',
+          overlay: 'MIDNIGHT MONSOON',
+          lighting: 'teal and amber neon street reflections on wet asphalt'
+        },
+        template: 'A moody cinematic night photograph of {{subject}} wearing a {{outfit}}, standing on a rain-drenched Indian city street. {{lighting}}, glowing bokeh headlights in the distance, raindrops frozen mid-air. Subtle atmospheric title "{{overlay}}" at the bottom. Anamorphic 50mm lens, f/1.4, Kodak Vision3 500T film look, ultra-detailed wet textures.',
+        posterStyle: 'monsoonNoir'
+      },
+      {
+        id: 'p-royal-heritage',
+        title: 'Royal Heritage Portrait',
+        categories: ['Portraits', 'Retro & Vintage'],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: '3:4',
+        likes: 984,
+        tags: ['Palace', 'Regal', 'Warm Gold'],
+        defaults: {
+          subject: 'a poised figure framed by a carved sandstone palace archway',
+          outfit: 'intricately embroidered ivory and antique gold sherwani',
+          overlay: 'ROYAL HERITAGE',
+          lighting: 'late afternoon directional sunbeams piercing through dusty arches'
+        },
+        template: 'An opulent editorial portrait of {{subject}} wearing an {{outfit}}. Illuminated by {{lighting}}, rich warm sandstone tones, intricate architectural shadows, subtle regal aura. Minimalist gold serif caption "{{overlay}}" along the lower margin. Hasselblad medium format photography, crisp fabric detail, natural skin texture.',
+        posterStyle: 'royalHeritage'
+      },
+      {
+        id: 'p-cyber-rider',
+        title: 'Cyberpunk Neon Rider',
+        categories: ['Cinematic', 'Poster Art'],
+        models: ['Gemini', 'Midjourney'],
+        aspectRatio: '9:16',
+        likes: 1265,
+        tags: ['Cyberpunk', 'Emerald Neon', 'Sci-Fi'],
+        defaults: {
+          subject: 'a futuristic motorcycle rider leaning against a sleek matte-black superbike',
+          outfit: 'techwear armored jacket with glowing emerald accents',
+          overlay: 'NEON PULSE 2077',
+          lighting: 'electric emerald and cyan holographic billboards in foggy night air'
+        },
+        template: 'A hyper-detailed sci-fi action poster of {{subject}} wearing a {{outfit}}. Backlit by {{lighting}}, wet metallic surfaces reflecting neon streaks, dramatic low-angle hero composition. Futuristic chrome typography "{{overlay}}" at the top. Unreal Engine 5 realism meets IMAX cinematography, 8k resolution.',
+        posterStyle: 'cyberRider'
+      },
+      {
+        id: 'p-golden-cafe',
+        title: 'Golden Hour Cafe Candid',
+        categories: ['Portraits', 'Trending'],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: '3:4',
+        likes: 876,
+        tags: ['Candid', 'Aesthetic', 'Lifestyle'],
+        defaults: {
+          subject: 'a relaxed young woman looking out a sunlit cafe window with a ceramic coffee cup',
+          outfit: 'oversized cream knit sweater and delicate gold jewelry',
+          overlay: 'SLOW MORNINGS',
+          lighting: 'warm afternoon sunlight casting venetian blind shadows'
+        },
+        template: 'An intimate, natural lifestyle candid photograph of {{subject}} wearing an {{outfit}}. Bathed in {{lighting}}, soft steam rising from espresso, warm wood table, shallow depth of field. Subtle editorial watermark "{{overlay}}". Shot on Leica Q3 28mm, Portra 400 color palette, authentic unposed warmth.',
+        posterStyle: 'goldenCafe'
+      },
+      {
+        id: 'p-minimal-editorial',
+        title: 'Minimalist Studio Editorial',
+        categories: ['Portraits', 'Poster Art'],
+        models: ['Gemini', 'ChatGPT', 'Midjourney'],
+        aspectRatio: '3:4',
+        likes: 792,
+        tags: ['Vogue Style', 'Minimal', 'Studio'],
+        defaults: {
+          subject: 'a sharp-featured model posed in dramatic side profile',
+          outfit: 'structured black turtleneck and tailored blazer',
+          overlay: 'EDITION 09',
+          lighting: 'crisp single-source rim light against a deep slate backdrop'
+        },
+        template: 'A high-fashion minimalist magazine cover portrait of {{subject}} in a {{outfit}}. Lit with {{lighting}}, razor-sharp jawline shadow, clean negative space for modern Swiss typography reading "{{overlay}}". Studio medium-format photography, ultra-clean skin rendering, gallery-grade contrast.',
+        posterStyle: 'minimalEditorial'
+      },
+      {
+        id: 'p-rooftop-couple',
+        title: 'Midnight Rooftop Silhouettes',
+        categories: ['Couple', 'Cinematic'],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: '16:9',
+        likes: 1045,
+        tags: ['Romantic', 'Cityscape', 'Night'],
+        defaults: {
+          subject: 'a couple standing close together overlooking a glowing metropolitan skyline',
+          outfit: 'elegant evening coats fluttering gently in the breeze',
+          overlay: 'JUST US TWO',
+          lighting: 'cool twilight indigo sky with twinkling amber city lights below'
+        },
+        template: 'A romantic widescreen cinema still of {{subject}} wearing {{outfit}}. Framed against a {{lighting}}, soft lens flare, dreamy bokeh city towers, intimate silhouette with warm rim lighting along their shoulders. Subtle movie-credit style text "{{overlay}}". Shot on ARRI Alexa, 35mm anamorphic.',
+        posterStyle: 'rooftopCouple'
+      },
+      {
+        id: 'p-90s-polaroid',
+        title: 'Vintage 90s Film Polaroid',
+        categories: ['Retro & Vintage', 'Couple'],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: '1:1',
+        likes: 918,
+        tags: ['90s Nostalgia', 'Flash Photo', 'Analog'],
+        defaults: {
+          subject: 'two best friends laughing candidly on the hood of a vintage hatchback',
+          outfit: '90s faded denim jackets and retro sunglasses',
+          overlay: 'DEC 98',
+          lighting: 'direct 35mm on-camera flash at dusk with warm light leaks'
+        },
+        template: 'An authentic 1990s analog snapshot of {{subject}} in {{outfit}}. Captured with {{lighting}}, subtle film grain, slightly faded greens and warm highlights, orange date stamp "{{overlay}}" in the bottom right corner. Nostalgic disposable camera aesthetic, raw candid energy.',
+        posterStyle: 'vintage90s'
+      },
+      {
+        id: 'p-celestial-2027',
+        title: 'Celestial Gold 2027 Countdown',
+        categories: ['New Year 2027', 'Poster Art'],
+        models: ['Gemini', 'ChatGPT', 'Midjourney'],
+        aspectRatio: '3:4',
+        likes: 1188,
+        tags: ['2027', 'Fireworks', 'Luxury'],
+        defaults: {
+          subject: 'a silhouette of a person raising a sparkler toward the night sky',
+          outfit: 'sleek black velvet jacket',
+          overlay: 'WELCOME 2027',
+          lighting: 'cascading champagne-gold fireworks and shimmering bokeh sparks'
+        },
+        template: 'A celebratory New Year poster featuring {{subject}} wearing a {{outfit}}. Surrounded by {{lighting}} against a deep obsidian night sky. Elegant metallic gold typography "{{overlay}}" glowing softly in the upper third. High dynamic range, festive luxury aesthetic, crisp spark trails.',
+        posterStyle: 'celestial2027'
+      },
+      {
+        id: 'p-desert-mirage',
+        title: 'Desert Mirage Fashion Spread',
+        categories: ['Cinematic', 'Portraits'],
+        models: ['Gemini', 'Midjourney'],
+        aspectRatio: '3:4',
+        likes: 834,
+        tags: ['Dunes', 'Editorial', 'Warm Tones'],
+        defaults: {
+          subject: 'a fashion model walking along the crest of wind-sculpted sand dunes',
+          outfit: 'flowing terracotta silk cape catching the desert wind',
+          overlay: 'MIRAGE',
+          lighting: 'dramatic low-angle sunset casting long sculptural shadows across the sand'
+        },
+        template: 'A breathtaking high-fashion editorial shot of {{subject}} wearing a {{outfit}}. Captured in {{lighting}}, rich ochre and burnt sienna palette, crisp wind-blown sand particles in the air. Minimalist spaced-out title "{{overlay}}" at the top. Vogue-style cinematography, 70mm film clarity.',
+        posterStyle: 'desertMirage'
+      }
+    ];
+
+    const CATEGORIES = ['All', 'Trending', 'Cinematic', 'New Year 2027', 'Retro & Vintage', 'Portraits', 'Couple', 'Poster Art'];
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT (LOCALSTORAGE PERSISTENCE)
+    // =========================================================================
+    let state = {
+      prompts: [],
+      savedIds: JSON.parse(localStorage.getItem('pg_saved_ids') || '[]'),
+      likedIds: JSON.parse(localStorage.getItem('pg_liked_ids') || '[]'),
+      activeCategory: 'All',
+      activeModel: 'All',
+      searchQuery: '',
+      showSavedOnly: false,
+      currentPrompt: null,
+      studioLastGenerated: null
+    };
+
+    function initPrompts() {
+      const customPrompts = JSON.parse(localStorage.getItem('pg_custom_prompts') || '[]');
+      state.prompts = [...customPrompts, ...DEFAULT_PROMPTS];
+    }
+
+    function persistState() {
+      localStorage.setItem('pg_saved_ids', JSON.stringify(state.savedIds));
+      localStorage.setItem('pg_liked_ids', JSON.stringify(state.likedIds));
+    }
+
+    // =========================================================================
+    // 3. BESPOKE SVG/CSS POSTER RENDERER (ZERO BROKEN IMAGES)
+    // =========================================================================
+    function renderPosterArt(prompt) {
+      const style = prompt.posterStyle || 'emerald';
+      const title = prompt.title;
+
+      switch (style) {
+        case 'sunset2027':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#F5C58B] via-[#E08A4B] to-[#3B2618] flex flex-col items-center justify-between p-4 select-none">
+              <div class="absolute inset-0 bg-[radial-gradient(circle_at_68%_56%,rgba(255,244,196,0.9)_0%,rgba(255,170,76,0.35)_28%,transparent_60%)]"></div>
+              <div class="relative z-10 text-center mt-2">
+                <p class="text-[9px] tracking-[0.22em] font-bold text-[#2D1A0E]/85 uppercase">365/365 GOOD BYE</p>
+                <div class="flex items-center justify-center gap-1 leading-none mt-0.5">
+                  <span class="font-poster text-5xl text-[#1E120A] tracking-tight">202</span>
+                  <div class="flex flex-col leading-none text-[#1E120A] font-poster text-2xl">
+                    <span class="opacity-65 -mb-1">6</span>
+                    <span>7</span>
+                  </div>
+                </div>
+                <p class="text-[8px] tracking-[0.2em] font-bold text-[#2D1A0E]/80 uppercase mt-0.5">A NEW BEGINNING</p>
+              </div>
+              <!-- Mountain & Silhouette SVG -->
+              <svg class="absolute bottom-0 inset-x-0 w-full h-3/5" viewBox="0 0 300 220" preserveAspectRatio="none">
+                <path d="M0 150 Q70 110 140 145 T300 130 L300 220 L0 220 Z" fill="#6D442B" opacity="0.55"/>
+                <path d="M0 175 Q90 140 180 165 T300 155 L300 220 L0 220 Z" fill="#3B2314" opacity="0.8"/>
+                <!-- Stylized Traveler Silhouette -->
+                <circle cx="95" cy="112" r="18" fill="#1F130B"/>
+                <path d="M62 220 C65 155 78 135 95 135 C115 135 132 155 136 220 Z" fill="#2A190E"/>
+                <!-- Pine Branch -->
+                <path d="M235 220 Q255 170 295 150" stroke="#18120B" stroke-width="4" fill="none"/>
+              </svg>
+            </div>`;
+
+        case 'dualSplit':
+          return `
+            <div class="w-full h-full relative overflow-hidden flex select-none">
+              <!-- Warm Left Half -->
+              <div class="w-1/2 h-full bg-gradient-to-b from-[#6B4A1E] via-[#C8964B] to-[#4A3214] relative">
+                <div class="absolute bottom-8 left-2 right-0 h-14 rounded-tl-2xl bg-[#E8D2A6]/80 border-t border-white/40"></div>
+                <div class="absolute bottom-4 left-7 w-9 h-9 rounded-full bg-[#1C140C] border-2 border-[#D4B483]"></div>
+              </div>
+              <!-- Cold Monochrome Right Half -->
+              <div class="w-1/2 h-full bg-gradient-to-b from-[#1B1F22] via-[#41494E] to-[#0E1113] relative">
+                <div class="absolute inset-0 poster-grain opacity-40"></div>
+              </div>
+              <!-- Center Jagged Divider -->
+              <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[2px] bg-amber-100/80 shadow-[0_0_12px_rgba(251,191,36,0.9)]"></div>
+              <!-- Top Title -->
+              <div class="absolute top-5 inset-x-0 text-center z-10">
+                <span class="font-poster text-4xl tracking-wider text-[#FACC15] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">2026</span>
+                <p class="text-[8px] text-white/85 tracking-widest uppercase mt-0.5 px-4">Two Worlds • One Story</p>
+              </div>
+              <!-- Center Figure -->
+              <svg class="absolute bottom-0 left-1/2 -translate-x-1/2 w-36 h-48 z-10" viewBox="0 0 120 180">
+                <circle cx="60" cy="48" r="14" fill="#171A1C"/>
+                <path d="M35 180 L42 75 C46 65 74 65 78 75 L85 180 Z" fill="#1E293B"/>
+                <path d="M60 65 L78 75 L85 180 L60 180 Z" fill="#111315"/>
+              </svg>
+            </div>`;
+
+        case 'retroRomance':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#FDF5EB] via-[#F5E6D3] to-[#E6D5C3] p-4 select-none">
+              <!-- Hibiscus Floral Accent -->
+              <svg class="absolute top-3 left-3 w-12 h-12 drop-shadow-sm" viewBox="0 0 64 64">
+                <circle cx="32" cy="20" r="12" fill="#EC4899" opacity="0.85"/>
+                <circle cx="44" cy="30" r="12" fill="#F43F5E" opacity="0.85"/>
+                <circle cx="38" cy="44" r="12" fill="#EC4899" opacity="0.85"/>
+                <circle cx="24" cy="42" r="12" fill="#DB2777" opacity="0.85"/>
+                <circle cx="20" cy="28" r="12" fill="#F43F5E" opacity="0.85"/>
+                <circle cx="32" cy="32" r="5" fill="#FDE047"/>
+              </svg>
+              <!-- Warm Tinted Memory Silhouette (Top Right) -->
+              <svg class="absolute top-6 right-4 w-32 h-36 opacity-80" viewBox="0 0 120 140">
+                <circle cx="64" cy="42" r="24" fill="#9A5B3C"/>
+                <path d="M25 140 C30 85 45 72 64 72 C85 72 100 88 106 140 Z" fill="#C48F65"/>
+              </svg>
+              <!-- High-Contrast B&W Foreground Portrait -->
+              <svg class="absolute bottom-0 left-1/2 -translate-x-1/2 w-48 h-48 z-10" viewBox="0 0 180 180">
+                <circle cx="88" cy="64" r="28" fill="#171717"/>
+                <path d="M26 180 C34 118 55 102 88 102 C122 102 146 120 156 180 Z" fill="#111111"/>
+              </svg>
+              <div class="absolute bottom-3 inset-x-0 text-center z-20">
+                <span class="font-serif italic text-xs text-white/90 bg-black/50 backdrop-blur-sm px-3 py-0.5 rounded-full">Retro Romance</span>
+              </div>
+            </div>`;
+
+        case 'monsoonNoir':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#071318] via-[#0B252E] to-[#060B0E] p-4 flex flex-col justify-between select-none">
+              <div class="absolute inset-0 bg-[radial-gradient(circle_at_75%_25%,rgba(45,212,191,0.35),transparent_50%),radial-gradient(circle_at_20%_75%,rgba(245,158,11,0.28),transparent_50%)]"></div>
+              <!-- Rain streaks -->
+              <div class="absolute inset-0 opacity-25" style="background-image: repeating-linear-gradient(105deg, transparent, transparent 14px, rgba(255,255,255,0.4) 14px, rgba(255,255,255,0.4) 15px);"></div>
+              <div class="relative z-10 flex justify-between items-center">
+                <span class="text-[9px] tracking-[0.25em] text-teal-300/80 uppercase font-semibold">NOIR 500T</span>
+                <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_10px_#F59E0B]"></span>
+              </div>
+              <svg class="relative z-10 w-36 h-36 mx-auto my-auto" viewBox="0 0 120 120">
+                <path d="M20 55 Q60 15 100 55 Z" fill="#14B8A6" opacity="0.28" stroke="#2DD4BF" stroke-width="1.5"/>
+                <line x1="60" y1="35" x2="60" y2="85" stroke="#99F6E4" stroke-width="2"/>
+                <circle cx="60" cy="64" r="9" fill="#090D0E"/>
+                <path d="M44 115 L50 76 L70 76 L76 115 Z" fill="#090D0E"/>
+              </svg>
+              <div class="relative z-10 text-center">
+                <p class="font-poster text-2xl tracking-[0.2em] text-white/95">MIDNIGHT MONSOON</p>
+              </div>
+            </div>`;
+
+        case 'royalHeritage':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#3A2210] via-[#7C4D22] to-[#231409] p-4 flex flex-col justify-between select-none">
+              <div class="absolute inset-x-6 top-6 bottom-0 rounded-t-full border border-amber-300/35 bg-gradient-to-b from-amber-200/15 to-transparent"></div>
+              <div class="relative z-10 text-center mt-4">
+                <span class="text-[9px] tracking-[0.3em] text-amber-200/80 uppercase">Palace Edition</span>
+              </div>
+              <div class="relative z-10 text-center mb-2">
+                <p class="font-serif text-xl font-bold text-amber-100 tracking-wide">Royal Heritage</p>
+                <p class="text-[9px] text-amber-200/70 tracking-[0.2em] uppercase mt-0.5">Medium Format</p>
+              </div>
+            </div>`;
+
+        case 'cyberRider':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-br from-[#041412] via-[#0A2925] to-[#090D16] p-4 flex flex-col justify-between select-none">
+              <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.4),transparent_60%)]"></div>
+              <div class="relative z-10 text-center mt-2">
+                <p class="font-poster text-3xl tracking-[0.18em] text-teal-300 drop-shadow-[0_0_12px_rgba(45,212,191,0.7)]">NEON PULSE</p>
+                <p class="text-[9px] tracking-[0.3em] text-emerald-200/70">CYBERPUNK 2077</p>
+              </div>
+              <div class="relative z-10 h-1.5 w-3/4 mx-auto rounded-full bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_16px_#2DD4BF]"></div>
+              <div class="relative z-10 flex justify-between text-[9px] text-teal-200/60 font-mono">
+                <span>8K IMAX</span>
+                <span>RAYTRACED</span>
+              </div>
+            </div>`;
+
+        case 'goldenCafe':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-br from-[#5C3A21] via-[#A97142] to-[#3B2313] p-4 flex flex-col justify-between select-none">
+              <div class="absolute inset-0 opacity-20" style="background-image: repeating-linear-gradient(15deg, transparent, transparent 18px, rgba(255,237,213,0.5) 18px, rgba(255,237,213,0.5) 26px);"></div>
+              <span class="relative z-10 text-[9px] tracking-[0.22em] text-amber-100/80 uppercase">Portra 400</span>
+              <div class="relative z-10 text-center">
+                <p class="font-serif italic text-2xl text-amber-50">Slow Mornings</p>
+                <p class="text-[9px] tracking-[0.2em] text-amber-200/80 uppercase mt-1">Golden Hour Candid</p>
+              </div>
+              <div class="relative z-10 h-px bg-amber-100/25"></div>
+            </div>`;
+
+        case 'minimalEditorial':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#1A1D20] to-[#0B0C0E] p-5 flex flex-col justify-between select-none">
+              <div class="flex justify-between items-start">
+                <span class="font-display font-extrabold text-2xl tracking-tight text-white">V</span>
+                <span class="text-[9px] tracking-[0.25em] text-gray-400 uppercase">Edition 09</span>
+              </div>
+              <div class="w-24 h-24 rounded-full border border-white/15 mx-auto flex items-center justify-center bg-gradient-to-tr from-white/5 to-white/15">
+                <div class="w-12 h-12 rounded-full bg-white/10"></div>
+              </div>
+              <div>
+                <p class="font-display text-lg font-bold text-white tracking-wider">MINIMAL</p>
+                <p class="text-[9px] text-gray-400 tracking-[0.22em] uppercase">Studio Editorial</p>
+              </div>
+            </div>`;
+
+        case 'rooftopCouple':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#0F172A] via-[#1E1B4B] to-[#090D16] p-4 flex flex-col justify-between select-none">
+              <div class="absolute bottom-0 inset-x-0 h-1/2 bg-[radial-gradient(circle_at_50%_100%,rgba(251,191,36,0.28),transparent_65%)]"></div>
+              <span class="relative z-10 text-[9px] tracking-[0.25em] text-indigo-300/80 uppercase">35mm Anamorphic</span>
+              <div class="relative z-10 text-center mb-3">
+                <p class="font-serif italic text-xl text-white">Just Us Two</p>
+                <p class="text-[9px] tracking-[0.2em] text-amber-200/75 uppercase mt-0.5">Midnight Skyline</p>
+              </div>
+            </div>`;
+
+        case 'vintage90s':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-br from-[#2B3A33] via-[#594A3C] to-[#1E1916] p-4 flex flex-col justify-between select-none">
+              <div class="absolute inset-0 poster-grain opacity-50"></div>
+              <div class="relative z-10 border border-white/25 rounded-lg p-3 h-full flex flex-col justify-between">
+                <span class="text-[9px] font-mono text-amber-200/70">ISO 400 • FLASH</span>
+                <div class="text-center">
+                  <p class="font-serif text-xl text-amber-50">90s Polaroid</p>
+                </div>
+                <div class="text-right font-mono text-xs text-orange-400 tracking-widest">DEC '98</div>
+              </div>
+            </div>`;
+
+        case 'celestial2027':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#090B10] via-[#1B150A] to-[#090B10] p-4 flex flex-col items-center justify-center text-center select-none">
+              <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(250,204,21,0.3),transparent_60%)]"></div>
+              <span class="relative z-10 text-[9px] tracking-[0.3em] text-amber-300/80 uppercase mb-1">Welcome</span>
+              <p class="relative z-10 font-poster text-6xl text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-300 to-amber-600 drop-shadow">2027</p>
+              <span class="relative z-10 text-[9px] tracking-[0.25em] text-amber-200/70 uppercase mt-1">Celestial Gold</span>
+            </div>`;
+
+        case 'desertMirage':
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-b from-[#D97736] via-[#B4532A] to-[#4A1D12] p-4 flex flex-col justify-between select-none">
+              <p class="relative z-10 font-display text-center text-lg tracking-[0.35em] text-amber-100/90 mt-2">MIRAGE</p>
+              <svg class="absolute bottom-0 inset-x-0 w-full h-1/2" viewBox="0 0 300 120" preserveAspectRatio="none">
+                <path d="M0 70 Q90 25 180 65 T300 45 L300 120 L0 120 Z" fill="#7C2D12" opacity="0.7"/>
+                <path d="M0 95 Q110 55 210 88 T300 75 L300 120 L0 120 Z" fill="#431407"/>
+              </svg>
+              <span class="relative z-10 text-[9px] tracking-[0.22em] text-amber-200/80 uppercase text-center">Editorial Dunes</span>
+            </div>`;
+
+        default:
+          // Custom submitted / AI generated theme
+          const themeMap = {
+            emerald: 'from-[#071D1A] via-[#0E3A33] to-[#090D0E]',
+            sunset: 'from-[#7C2D12] via-[#C2410C] to-[#1C1917]',
+            noir: 'from-[#0F172A] via-[#1E293B] to-[#090D0E]',
+            retro: 'from-[#78350F] via-[#B45309] to-[#292524]',
+            royal: 'from-[#422006] via-[#854D0E] to-[#1C1917]'
+          };
+          const grad = themeMap[style] || themeMap.emerald;
+          return `
+            <div class="w-full h-full relative overflow-hidden bg-gradient-to-br ${grad} p-5 flex flex-col justify-between select-none">
+              <div class="absolute inset-0 poster-grain opacity-30"></div>
+              <span class="relative z-10 text-[9px] tracking-[0.25em] text-teal-300/80 uppercase font-semibold">Custom Prompt</span>
+              <p class="relative z-10 font-display text-xl font-bold text-white leading-tight">${escapeHtml(title)}</p>
+              <span class="relative z-10 text-[9px] text-white/60 tracking-widest uppercase">Prompt Gallery</span>
+            </div>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // Build compiled prompt from template + variables
+    function buildPromptText(prompt, vars) {
+      const v = vars || prompt.defaults;
+      if (!prompt.template) return prompt.rawPrompt || '';
+      return prompt.template
+        .replace(/\{\{subject\}\}/g, v.subject || '')
+        .replace(/\{\{outfit\}\}/g, v.outfit || '')
+        .replace(/\{\{overlay\}\}/g, v.overlay || '')
+        .replace(/\{\{lighting\}\}/g, v.lighting || '');
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING
+    // =========================================================================
+    function renderCategoryPills() {
+      const container = document.getElementById('categoryPills');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const isActive = state.activeCategory === cat && !state.showSavedOnly;
+        return `
+          <button
+            data-category="${cat}"
+            class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition ${
+              isActive
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-[#061310] font-semibold shadow-md shadow-emerald-500/20'
+                : 'bg-[#12181A] text-gray-300 border border-white/10 hover:border-teal-400/40 hover:text-white'
+            }"
+          >${cat}</button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeCategory = btn.dataset.category;
+          state.showSavedOnly = false;
+          updateSavedToggleUI();
+          renderCategoryPills();
+          renderGallery();
+        });
+      });
+    }
+
+    function getFilteredPrompts() {
+      return state.prompts.filter(p => {
+        if (state.showSavedOnly && !state.savedIds.includes(p.id)) return false;
+        if (!state.showSavedOnly && state.activeCategory !== 'All' && !p.categories.includes(state.activeCategory)) return false;
+        if (state.activeModel !== 'All' && !p.models.includes(state.activeModel)) return false;
+        if (state.searchQuery.trim()) {
+          const q = state.searchQuery.toLowerCase();
+          const fullText = buildPromptText(p).toLowerCase();
+          const matchTitle = p.title.toLowerCase().includes(q);
+          const matchTags = (p.tags || []).some(t => t.toLowerCase().includes(q));
+          const matchCats = (p.categories || []).some(c => c.toLowerCase().includes(q));
+          if (!matchTitle && !matchTags && !matchCats && !fullText.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderGallery() {
+      const grid = document.getElementById('galleryGrid');
+      const empty = document.getElementById('emptyState');
+      const countEl = document.getElementById('resultsCount');
+      const clearBtn = document.getElementById('clearFiltersBtn');
+
+      const filtered = getFilteredPrompts();
+      const hasFilters = state.activeCategory !== 'All' || state.activeModel !== 'All' || state.searchQuery.trim() !== '' || state.showSavedOnly;
+
+      clearBtn.classList.toggle('hidden', !hasFilters);
+      countEl.textContent = state.showSavedOnly
+        ? `Showing ${filtered.length} saved prompt${filtered.length === 1 ? '' : 's'}`
+        : `Showing ${filtered.length} prompt${filtered.length === 1 ? '' : 's'}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = filtered.map(p => {
+        const isSaved = state.savedIds.includes(p.id);
+        const isLiked = state.likedIds.includes(p.id);
+        const displayLikes = p.likes + (isLiked ? 1 : 0);
+
+        return `
+          <article class="prompt-card rounded-2xl overflow-hidden flex flex-col cursor-pointer group" data-id="${p.id}">
+            <!-- Visual Poster Preview -->
+            <div class="relative aspect-[3/4] w-full overflow-hidden">
+              <div class="w-full h-full transition-transform duration-500 group-hover:scale-105">
+                ${renderPosterArt(p)}
+              </div>
+
+              <!-- Top Overlay Badges -->
+              <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between z-20">
+                <div class="flex flex-wrap gap-1">
+                  ${p.models.slice(0, 2).map(m => `
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-md text-teal-300 border border-white/10">${m}</span>
+                  `).join('')}
+                </div>
+                <button
+                  class="bookmark-btn w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 backdrop-blur-md border border-white/15 flex items-center justify-center transition ${isSaved ? 'text-teal-400' : 'text-gray-300 hover:text-white'}"
+                  data-id="${p.id}"
+                  title="${isSaved ? 'Remove bookmark' : 'Save prompt'}"
+                >
+                  <i data-lucide="bookmark" class="w-3.5 h-3.5 ${isSaved ? 'fill-teal-400' : ''}"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="p-3.5 flex flex-col flex-1 justify-between gap-3">
+              <div>
+                <h3 class="font-semibold text-sm text-white line-clamp-1 group-hover:text-teal-300 transition">${escapeHtml(p.title)}</h3>
+                <p class="text-[11px] text-gray-400 line-clamp-2 mt-1 leading-relaxed">${escapeHtml(buildPromptText(p))}</p>
+              </div>
+
+              <div class="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+                <button
+                  class="like-btn flex items-center gap-1 text-xs ${isLiked ? 'text-rose-400' : 'text-gray-400 hover:text-rose-300'} transition"
+                  data-id="${p.id}"
+                >
+                  <i data-lucide="heart" class="w-3.5 h-3.5 ${isLiked ? 'fill-rose-400' : ''}"></i>
+                  <span>${displayLikes}</span>
+                </button>
+
+                <button
+                  class="quick-copy-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-teal-300 text-xs font-semibold transition"
+                  data-id="${p.id}"
+                >
+                  <i data-lucide="copy" class="w-3 h-3"></i>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Attach card events
+      grid.querySelectorAll('.prompt-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.bookmark-btn') || e.target.closest('.like-btn') || e.target.closest('.quick-copy-btn')) return;
+          openDetailModal(card.dataset.id);
+        });
+      });
+
+      grid.querySelectorAll('.bookmark-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSave(btn.dataset.id);
+        });
+      });
+
+      grid.querySelectorAll('.like-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleLike(btn.dataset.id);
+        });
+      });
+
+      grid.querySelectorAll('.quick-copy-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const prompt = state.prompts.find(item => item.id === btn.dataset.id);
+          if (prompt) copyToClipboard(buildPromptText(prompt), 'Prompt copied to clipboard!');
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function updateSavedToggleUI() {
+      const btn = document.getElementById('savedToggleBtn');
+      const badge = document.getElementById('savedCountBadge');
+      badge.textContent = state.savedIds.length;
+      if (state.showSavedOnly) {
+        btn.classList.add('border-teal-400/70', 'bg-emerald-500/15', 'text-teal-300');
+      } else {
+        btn.classList.remove('border-teal-400/70', 'bg-emerald-500/15', 'text-teal-300');
+      }
+    }
+
+    function toggleSave(id) {
+      const idx = state.savedIds.indexOf(id);
+      if (idx > -1) {
+        state.savedIds.splice(idx, 1);
+        showToast('Removed from Saved', 'info');
+      } else {
+        state.savedIds.push(id);
+        showToast('Saved to your collection!', 'success');
+      }
+      persistState();
+      updateSavedToggleUI();
+      renderGallery();
+      if (state.currentPrompt && state.currentPrompt.id === id) {
+        updateModalSaveBtn();
+      }
+    }
+
+    function toggleLike(id) {
+      const idx = state.likedIds.indexOf(id);
+      if (idx > -1) state.likedIds.splice(idx, 1);
+      else state.likedIds.push(id);
+      persistState();
+      renderGallery();
+    }
+
+    // =========================================================================
+    // 5. DETAIL MODAL & LIVE VARIABLE CUSTOMIZER
+    // =========================================================================
+    function openDetailModal(id) {
+      const prompt = state.prompts.find(p => p.id === id);
+      if (!prompt) return;
+      state.currentPrompt = prompt;
+
+      document.getElementById('modalTitle').textContent = prompt.title;
+      document.getElementById('modalAspectRatio').textContent = `Aspect: ${prompt.aspectRatio || '3:4'}`;
+      document.getElementById('modalPosterContainer').innerHTML = renderPosterArt(prompt);
+      document.getElementById('imgGenStatus').classList.add('hidden');
+      document.getElementById('remixTwistInput').value = '';
+
+      // Tags
+      document.getElementById('modalTags').innerHTML = (prompt.tags || prompt.categories || []).map(t =>
+        `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-teal-300">${escapeHtml(t)}</span>`
+      ).join('');
+
+      // Model Badges
+      document.getElementById('modalModelBadges').innerHTML = (prompt.models || ['Gemini']).map(m =>
+        `<span class="text-[11px] px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-gray-300">${escapeHtml(m)}</span>`
+      ).join('');
+
+      // Populate live customizer fields
+      const defs = prompt.defaults || { subject: '', outfit: '', overlay: '', lighting: '' };
+      document.getElementById('varSubject').value = defs.subject || '';
+      document.getElementById('varOutfit').value = defs.outfit || '';
+      document.getElementById('varOverlay').value = defs.overlay || '';
+      document.getElementById('varLighting').value = defs.lighting || '';
+
+      document.getElementById('modalPromptText').value = buildPromptText(prompt, defs);
+      updateModalSaveBtn();
+
+      const modal = document.getElementById('detailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function updateModalSaveBtn() {
+      if (!state.currentPrompt) return;
+      const isSaved = state.savedIds.includes(state.currentPrompt.id);
+      document.getElementById('modalSaveText').textContent = isSaved ? 'Saved' : 'Save';
+    }
+
+    function syncLiveVariables() {
+      if (!state.currentPrompt) return;
+      if (!state.currentPrompt.template) return;
+      const vars = {
+        subject: document.getElementById('varSubject').value,
+        outfit: document.getElementById('varOutfit').value,
+        overlay: document.getElementById('varOverlay').value,
+        lighting: document.getElementById('varLighting').value
+      };
+      document.getElementById('modalPromptText').value = buildPromptText(state.currentPrompt, vars);
+    }
+
+    ['varSubject', 'varOutfit', 'varOverlay', 'varLighting'].forEach(id => {
+      document.getElementById(id).addEventListener('input', syncLiveVariables);
+    });
+
+    document.getElementById('resetVarsBtn').addEventListener('click', () => {
+      if (!state.currentPrompt) return;
+      const defs = state.currentPrompt.defaults || { subject: '', outfit: '', overlay: '', lighting: '' };
+      document.getElementById('varSubject').value = defs.subject || '';
+      document.getElementById('varOutfit').value = defs.outfit || '';
+      document.getElementById('varOverlay').value = defs.overlay || '';
+      document.getElementById('varLighting').value = defs.lighting || '';
+      document.getElementById('modalPromptText').value = buildPromptText(state.currentPrompt, defs);
+      showToast('Variables reset to defaults', 'info');
+    });
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    // =========================================================================
+    // 6. GEMINI API HELPERS (EXPONENTIAL BACKOFF)
+    // =========================================================================
+    const apiKey = ""; // Provided automatically at runtime
+
+    async function fetchWithBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const res = await fetch(url, options);
+          if (res.ok) return await res.json();
+          if (res.status === 429 || res.status >= 500) {
+            if (attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+          }
+          const errText = await res.text();
+          throw new Error(`API Error ${res.status}: ${errText}`);
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // Remix Prompt with Gemini Text API
+    document.getElementById('remixAiBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('remixAiBtn');
+      const currentText = document.getElementById('modalPromptText').value.trim();
+      const twist = document.getElementById('remixTwistInput').value.trim() || 'make it more dramatic, viral, and ultra-cinematic';
+
+      if (!currentText) return;
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Remixing...</span>`;
+      lucide.createIcons();
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: 'You are an expert AI image prompt engineer. Rewrite the user prompt to incorporate their requested twist while keeping it vivid, camera-ready, and concise (1 paragraph, no markdown, no intro text).' }]
+          },
+          contents: [{
+            parts: [{ text: `Original prompt: "${currentText}"\n\nRequested twist: "${twist}"\n\nReturn ONLY the remixed prompt.` }]
+          }]
+        };
+
+        const data = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const remixed = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (remixed) {
+          document.getElementById('modalPromptText').value = remixed;
+          showToast('Prompt remixed with Gemini AI!', 'success');
+        } else {
+          throw new Error('Empty response');
+        }
+      } catch (e) {
+        showToast('Could not remix right now. Please try again.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    });
+
+    // Generate Live Preview Image with Gemini 3.1 Flash Image
+    document.getElementById('generatePreviewImgBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('generatePreviewImgBtn');
+      const statusEl = document.getElementById('imgGenStatus');
+      const container = document.getElementById('modalPosterContainer');
+      const promptText = document.getElementById('modalPromptText').value.trim();
+      if (!promptText) return;
+
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Generating Image...</span>`;
+      statusEl.textContent = 'Creating live AI preview with Gemini...';
+      statusEl.classList.remove('hidden');
+      lucide.createIcons();
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [{ text: promptText }]
+          }],
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: state.currentPrompt?.aspectRatio || '3:4' }
+          }
+        };
+
+        const result = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (part && part.inlineData?.data) {
+          const mime = part.inlineData.mimeType || 'image/png';
+          const imgUrl = `data:${mime};base64,${part.inlineData.data}`;
+          container.innerHTML = `<img src="${imgUrl}" alt="AI Generated Preview" class="w-full h-full object-cover" />`;
+          statusEl.textContent = 'Live AI preview generated!';
+          showToast('AI preview generated!', 'success');
+        } else {
+          throw new Error('No image returned');
+        }
+      } catch (e) {
+        statusEl.textContent = 'Preview unavailable right now. You can still copy the prompt!';
+        showToast('Image preview unavailable right now', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    });
+
+    // =========================================================================
+    // 7. AI PROMPT STUDIO (POWERED BY GEMINI)
+    // =========================================================================
+    document.getElementById('generateStudioPromptBtn').addEventListener('click', async () => {
+      const idea = document.getElementById('studioIdeaInput').value.trim();
+      const style = document.getElementById('studioStyleSelect').value;
+      const platform = document.getElementById('studioPlatformSelect').value;
+      const btn = document.getElementById('generateStudioPromptBtn');
+
+      if (!idea) {
+        showToast('Please enter an idea first!', 'error');
+        return;
+      }
+
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Crafting Viral Prompt...</span>`;
+      lucide.createIcons();
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const payload = {
+          systemInstruction: {
+            parts: [{
+              text: 'You are a world-class AI image prompt director. Return a JSON object with two fields: "title" (short catchy 3-5 word title) and "prompt" (a rich, camera-ready, high-converting image prompt including subject, outfit, lighting, camera lens, composition, and mood).'
+            }]
+          },
+          contents: [{
+            parts: [{
+              text: `Idea: "${idea}"\nStyle Preset: ${style}\nTarget AI Platform: ${platform}`
+            }]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING' },
+                prompt: { type: 'STRING' }
+              },
+              required: ['title', 'prompt']
+            }
+          }
+        };
+
+        const data = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = JSON.parse(rawJson);
+
+        state.studioLastGenerated = {
+          title: parsed.title || 'AI Studio Creation',
+          prompt: parsed.prompt,
+          style,
+          platform
+        };
+
+        document.getElementById('studioResultTitle').textContent = state.studioLastGenerated.title;
+        document.getElementById('studioResultText').value = state.studioLastGenerated.prompt;
+        document.getElementById('studioResultBox').classList.remove('hidden');
+        showToast('Viral prompt crafted!', 'success');
+      } catch (e) {
+        showToast('Failed to generate prompt. Please try again.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    });
+
+    document.getElementById('studioCopyBtn').addEventListener('click', () => {
+      const text = document.getElementById('studioResultText').value;
+      if (text) copyToClipboard(text, 'Studio prompt copied!');
+    });
+
+    document.getElementById('studioSaveToGalleryBtn').addEventListener('click', () => {
+      if (!state.studioLastGenerated) return;
+      const text = document.getElementById('studioResultText').value.trim();
+      const newPrompt = {
+        id: 'custom-' + Date.now(),
+        title: state.studioLastGenerated.title,
+        categories: ['Trending', state.studioLastGenerated.style === 'Retro Poster' ? 'Retro & Vintage' : 'Cinematic'],
+        models: [state.studioLastGenerated.platform],
+        aspectRatio: '3:4',
+        likes: 1,
+        tags: [state.studioLastGenerated.style, 'AI Studio'],
+        rawPrompt: text,
+        posterStyle: 'emerald'
+      };
+      addCustomPrompt(newPrompt);
+      closeModal('aiStudioModal');
+      showToast('Added to your Prompt Gallery!', 'success');
+    });
+
+    // =========================================================================
+    // 8. SUBMIT CUSTOM PROMPT
+    // =========================================================================
+    function addCustomPrompt(newPrompt) {
+      const customPrompts = JSON.parse(localStorage.getItem('pg_custom_prompts') || '[]');
+      customPrompts.unshift(newPrompt);
+      localStorage.setItem('pg_custom_prompts', JSON.stringify(customPrompts));
+      state.prompts.unshift(newPrompt);
+      renderGallery();
+    }
+
+    document.getElementById('submitPromptForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('subTitle').value.trim();
+      const category = document.getElementById('subCategory').value;
+      const ratio = document.getElementById('subRatio').value;
+      const theme = document.getElementById('subTheme').value;
+      const rawPrompt = document.getElementById('subPrompt').value.trim();
+
+      if (!title || !rawPrompt) return;
+
+      addCustomPrompt({
+        id: 'user-' + Date.now(),
+        title,
+        categories: [category],
+        models: ['Gemini', 'ChatGPT'],
+        aspectRatio: ratio,
+        likes: 1,
+        tags: [category, 'Community'],
+        rawPrompt,
+        posterStyle: theme
+      });
+
+      e.target.reset();
+      closeModal('submitModal');
+      showToast('Your prompt is live in the gallery!', 'success');
+    });
+
+    // =========================================================================
+    // 9. CLIPBOARD & TOAST UTILITIES
+    // =========================================================================
+    function copyToClipboard(text, message = 'Copied!') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(message, 'success');
+      } catch (err) {
+        showToast('Unable to copy text', 'error');
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-[#121D1A] border-emerald-500/40 text-teal-200',
+        info: 'bg-[#12181A] border-white/15 text-gray-200',
+        error: 'bg-[#231215] border-rose-500/40 text-rose-200'
+      };
+      toast.className = `animate-toast pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium ${colors[type] || colors.success}`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-400' : 'bg-teal-400'}"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2600);
+    }
+
+    // =========================================================================
+    // 10. MODAL & EVENT WIRING
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    // Event Listeners
+    document.getElementById('closeDetailModal').addEventListener('click', closeDetailModal);
+    document.getElementById('detailModal').addEventListener('click', (e) => {
+      if (e.target.id === 'detailModal') closeDetailModal();
+    });
+
+    document.getElementById('openAiStudioBtn').addEventListener('click', () => openModal('aiStudioModal'));
+    document.getElementById('closeAiStudioModal').addEventListener('click', () => closeModal('aiStudioModal'));
+    document.getElementById('aiStudioModal').addEventListener('click', (e) => {
+      if (e.target.id === 'aiStudioModal') closeModal('aiStudioModal');
+    });
+
+    document.getElementById('openSubmitBtn').addEventListener('click', () => openModal('submitModal'));
+    document.getElementById('closeSubmitModal').addEventListener('click', () => closeModal('submitModal'));
+    document.getElementById('submitModal').addEventListener('click', (e) => {
+      if (e.target.id === 'submitModal') closeModal('submitModal');
+    });
+
+    document.getElementById('modalCopyBtn').addEventListener('click', () => {
+      const text = document.getElementById('modalPromptText').value;
+      copyToClipboard(text, 'Customized prompt copied!');
+    });
+
+    document.getElementById('modalSaveBtn').addEventListener('click', () => {
+      if (state.currentPrompt) toggleSave(state.currentPrompt.id);
+    });
+
+    document.getElementById('savedToggleBtn').addEventListener('click', () => {
+      state.showSavedOnly = !state.showSavedOnly;
+      updateSavedToggleUI();
+      renderCategoryPills();
+      renderGallery();
+    });
+
+    document.getElementById('modelFilter').addEventListener('change', (e) => {
+      state.activeModel = e.target.value;
+      renderGallery();
+    });
+
+    function handleSearch(val) {
+      state.searchQuery = val;
+      document.getElementById('searchInputDesktop').value = val;
+      document.getElementById('searchInputMobile').value = val;
+      renderGallery();
+    }
+    document.getElementById('searchInputDesktop').addEventListener('input', (e) => handleSearch(e.target.value));
+    document.getElementById('searchInputMobile').addEventListener('input', (e) => handleSearch(e.target.value));
+
+    function resetAllFilters() {
+      state.activeCategory = 'All';
+      state.activeModel = 'All';
+      state.searchQuery = '';
+      state.showSavedOnly = false;
+      document.getElementById('modelFilter').value = 'All';
+      document.getElementById('searchInputDesktop').value = '';
+      document.getElementById('searchInputMobile').value = '';
+      updateSavedToggleUI();
+      renderCategoryPills();
+      renderGallery();
+    }
+
+    document.getElementById('clearFiltersBtn').addEventListener('click', resetAllFilters);
+    document.getElementById('emptyResetBtn').addEventListener('click', resetAllFilters);
+    document.getElementById('brandResetBtn').addEventListener('click', resetAllFilters);
+
+    // Escape key closes modals
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDetailModal();
+        closeModal('aiStudioModal');
+        closeModal('submitModal');
+      }
+    });
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      initPrompts();
+      updateSavedToggleUI();
+      renderCategoryPills();
+      renderGallery();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
